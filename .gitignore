@@ -1,0 +1,26 @@
+# Environment
+.env
+venv/
+.venv/
+
+# Node.js
+node_modules/
+dist/
+build/
+coverage/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Project specific
+data/
+logs/
+score.json
+*.log
+*.tmp
+*.temp

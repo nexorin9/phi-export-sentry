@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PHI Export Sentry - 数据出口巡查看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid #334155;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 600;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header h1::before {
+            content: "🛡️";
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: #1e293b;
+            border-radius: 20px;
+            font-size: 13px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.error {
+            background: #ef4444;
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .toolbar {
+            padding: 16px 24px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            border-bottom: 1px solid #1e293b;
+            flex-wrap: wrap;
+        }
+
+        .toolbar button {
+            padding: 8px 16px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .toolbar button:hover {
+            background: #2563eb;
+        }
+
+        .toolbar button.secondary {
+            background: #334155;
+        }
+
+        .toolbar button.secondary:hover {
+            background: #475569;
+        }
+
+        .date-range {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        .date-range input {
+            padding: 6px 10px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            color: #e2e8f0;
+            font-size: 13px;
+        }
+
+        .dashboard {
+            padding: 24px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .stat-card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #334155;
+        }
+
+        .stat-card.high {
+            border-left: 4px solid #ef4444;
+        }
+
+        .stat-card.medium {
+            border-left: 4px solid #f59e0b;
+        }
+
+        .stat-card.low {
+            border-left: 4px solid #22c55e;
+        }
+
+        .stat-card.total {
+            border-left: 4px solid #3b82f6;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #f1f5f9;
+        }
+
+        .stat-sub {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        .charts-row {
+            padding: 0 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        .chart-card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #334155;
+        }
+
+        .chart-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #f1f5f9;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 220px;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .table-section {
+            padding: 0 24px;
+            margin-bottom: 24px;
+        }
+
+        .table-card {
+            background: #1e293b;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            overflow: hidden;
+        }
+
+        .table-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .table-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            background: #0f172a;
+            border-bottom: 1px solid #334155;
+        }
+
+        td {
+            padding: 12px 16px;
+            font-size: 13px;
+            color: #cbd5e1;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        tr:hover td {
+            background: #0f172a;
+        }
+
+        .severity-badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .severity-badge.critical {
+            background: #7f1d1d;
+            color: #fca5a5;
+        }
+
+        .severity-badge.high {
+            background: #991b1b;
+            color: #fca5a5;
+        }
+
+        .severity-badge.medium {
+            background: #78350f;
+            color: #fcd34d;
+        }
+
+        .severity-badge.low {
+            background: #14532d;
+            color: #86efac;
+        }
+
+        .heatmap-container {
+            padding: 0 24px;
+            margin-bottom: 24px;
+        }
+
+        .heatmap-card {
+            background: #1e293b;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #334155;
+        }
+
+        .heatmap-grid {
+            display: grid;
+            gap: 2px;
+            margin-top: 16px;
+        }
+
+        .heatmap-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .heatmap-label {
+            width: 100px;
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .heatmap-cells {
+            display: flex;
+            gap: 2px;
+            flex: 1;
+        }
+
+        .heatmap-cell {
+            height: 24px;
+            flex: 1;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            color: white;
+            min-width: 32px;
+        }
+
+        .heatmap-header {
+            display: flex;
+            gap: 2px;
+            margin-left: 108px;
+            margin-bottom: 4px;
+        }
+
+        .heatmap-header span {
+            flex: 1;
+            font-size: 11px;
+            color: #64748b;
+            text-align: center;
+            min-width: 32px;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            color: #64748b;
+        }
+
+        .loading::before {
+            content: "";
+            width: 24px;
+            height: 24px;
+            border: 3px solid #334155;
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            padding: 16px 24px;
+            background: #7f1d1d;
+            color: #fca5a5;
+            border-radius: 8px;
+            margin: 16px 24px;
+        }
+
+        .api-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: #1e293b;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #64748b;
+        }
+
+        .refresh-info {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .upload-section {
+            padding: 16px 24px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+        .upload-area {
+            border: 2px dashed #334155;
+            border-radius: 12px;
+            padding: 32px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: #1e293b;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .upload-area.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .upload-icon {
+            font-size: 36px;
+            margin-bottom: 12px;
+        }
+
+        .upload-text {
+            font-size: 14px;
+            color: #94a3b8;
+            margin-bottom: 8px;
+        }
+
+        .upload-text strong {
+            color: #3b82f6;
+        }
+
+        .upload-hint {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .upload-progress {
+            display: none;
+            margin-top: 16px;
+        }
+
+        .upload-progress.active {
+            display: block;
+        }
+
+        .progress-bar-container {
+            height: 8px;
+            background: #334155;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 8px;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #3b82f6, #60a5fa);
+            width: 0%;
+            transition: width 0.3s;
+            border-radius: 4px;
+        }
+
+        .progress-text {
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: center;
+        }
+
+        .upload-result {
+            display: none;
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .upload-result.success {
+            display: block;
+            background: #14532d;
+            border: 1px solid #166534;
+            color: #86efac;
+        }
+
+        .upload-result.error {
+            display: block;
+            background: #7f1d1d;
+            border: 1px solid #991b1b;
+            color: #fca5a5;
+        }
+
+        .upload-result summary {
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .upload-result summary span {
+            margin-left: 8px;
+        }
+
+        .upload-result ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .upload-result li {
+            margin: 4px 0;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .scan-results-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .scan-stat {
+            padding: 8px 12px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .scan-stat-value {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .scan-stat-label {
+            font-size: 11px;
+            color: #94a3b8;
+            text-transform: uppercase;
+        }
+
+        .scan-stat.high .scan-stat-value { color: #ef4444; }
+        .scan-stat.medium .scan-stat-value { color: #f59e0b; }
+        .scan-stat.low .scan-stat-value { color: #22c55e; }
+        .scan-stat.total .scan-stat-value { color: #3b82f6; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>PHI Export Sentry - 数据出口巡查看板</h1>
+        <div class="header-status">
+            <div class="api-status" id="apiStatus">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">连接中...</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button onclick="refreshDashboard()">🔄 刷新数据</button>
+        <button class="secondary" onclick="exportReport()">📥 导出报告</button>
+        <div class="date-range">
+            <label>日期范围：</label>
+            <input type="date" id="startDate" onchange="refreshDashboard()">
+            <span>至</span>
+            <input type="date" id="endDate" onchange="refreshDashboard()">
+        </div>
+        <span class="refresh-info" id="refreshInfo"></span>
+    </div>
+
+    <div class="upload-section">
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+            <div class="upload-icon">📤</div>
+            <div class="upload-text">
+                <strong>点击上传</strong> 或拖拽日志文件到此处
+            </div>
+            <div class="upload-hint">支持 CSV、Excel (.xlsx/.xls)、文本日志格式</div>
+            <input type="file" id="fileInput" class="file-input" accept=".csv,.xlsx,.xls,.txt,.log,.sql,.json,.xml" onchange="handleFileSelect(event)">
+        </div>
+        <div class="upload-progress" id="uploadProgress">
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="progress-text" id="progressText">正在扫描...</div>
+        </div>
+        <div class="upload-result" id="uploadResult"></div>
+    </div>
+
+    <div id="errorContainer"></div>
+
+    <div class="dashboard">
+        <div class="stat-card high">
+            <div class="stat-label">高危告警 (HIGH)</div>
+            <div class="stat-value" id="statHigh">-</div>
+            <div class="stat-sub">需要立即处理</div>
+        </div>
+        <div class="stat-card medium">
+            <div class="stat-label">中危告警 (MEDIUM)</div>
+            <div class="stat-value" id="statMedium">-</div>
+            <div class="stat-sub">建议关注</div>
+        </div>
+        <div class="stat-card low">
+            <div class="stat-label">低危告警 (LOW)</div>
+            <div class="stat-value" id="statLow">-</div>
+            <div class="stat-sub">正常范围内</div>
+        </div>
+        <div class="stat-card total">
+            <div class="stat-label">PHI 风险文件</div>
+            <div class="stat-value" id="statFiles">-</div>
+            <div class="stat-sub">检测到疑似泄露</div>
+        </div>
+    </div>
+
+    <div class="charts-row">
+        <div class="chart-card">
+            <div class="chart-title">📊 告警严重级别分布</div>
+            <div class="chart-container">
+                <canvas id="severityPieChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">📈 PHI 泄露趋势（按日）</div>
+            <div class="chart-container">
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-section">
+        <div class="table-card">
+            <div class="table-header">
+                <div class="table-title">🚨 高风险文件清单</div>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>文件名</th>
+                        <th>泄露类型</th>
+                        <th>严重级别</th>
+                        <th>操作者</th>
+                        <th>时间</th>
+                        <th>建议操作</th>
+                    </tr>
+                </thead>
+                <tbody id="riskFilesTable">
+                    <tr><td colspan="6" class="loading">加载中...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="heatmap-container">
+        <div class="heatmap-card">
+            <div class="chart-title">🗓️ 科室/操作者导出操作热力图</div>
+            <div class="heatmap-header" id="heatmapHeader"></div>
+            <div class="heatmap-grid" id="heatmapGrid">
+                <div class="no-data">加载中...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="charts-row">
+        <div class="chart-card">
+            <div class="chart-title">📁 Top PHI 类型分布</div>
+            <div class="chart-container">
+                <canvas id="phiTypeChart"></canvas>
+            </div>
+        </div>
+        <div class="chart-card">
+            <div class="chart-title">👥 操作者告警统计</div>
+            <div class="chart-container">
+                <canvas id="userAlertChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局图表实例
+        let severityPieChart = null;
+        let timelineChart = null;
+        let phiTypeChart = null;
+        let userAlertChart = null;
+
+        // API 基础地址
+        const API_BASE = 'http://localhost:8080';
+
+        // 默认日期范围（最近7天）
+        function initDateRange() {
+            const end = new Date();
+            const start = new Date();
+            start.setDate(start.getDate() - 7);
+
+            document.getElementById('endDate').value = end.toISOString().split('T')[0];
+            document.getElementById('startDate').value = start.toISOString().split('T')[0];
+        }
+
+        // 检查 API 连接状态
+        async function checkApiStatus() {
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+
+            try {
+                const response = await fetch(`${API_BASE}/health`, {
+                    method: 'GET',
+                    signal: AbortSignal.timeout(3000)
+                });
+                if (response.ok) {
+                    dot.classList.remove('error');
+                    text.textContent = 'API 已连接';
+                    return true;
+                }
+            } catch (e) {
+                // API 未连接，使用静态演示数据
+            }
+
+            dot.classList.add('error');
+            text.textContent = 'API 未连接（演示模式）';
+            return false;
+        }
+
+        // 加载统计数据
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/stats`, {
+                    signal: AbortSignal.timeout(5000)
+                });
+                const data = await response.json();
+                updateStatCards(data);
+                return data;
+            } catch (e) {
+                // 加载演示数据
+                loadDemoData();
+                return null;
+            }
+        }
+
+        // 加载告警列表
+        async function loadAlerts() {
+            try {
+                const response = await fetch(`${API_BASE}/alerts?limit=100`, {
+                    signal: AbortSignal.timeout(5000)
+                });
+                const data = await response.json();
+                updateRiskFilesTable(data.alerts || []);
+                return data.alerts || [];
+            } catch (e) {
+                updateRiskFilesTableDemo();
+                return [];
+            }
+        }
+
+        // 更新统计卡片
+        function updateStatCards(data) {
+            const summary = data.summary || {};
+            document.getElementById('statHigh').textContent = summary.total_high || 0;
+            document.getElementById('statMedium').textContent = summary.total_medium || 0;
+            document.getElementById('statLow').textContent = summary.total_low || 0;
+            document.getElementById('statFiles').textContent = summary.phi_risk_files_count || 0;
+
+            updateCharts(data);
+        }
+
+        // 更新图表
+        function updateCharts(data) {
+            const bySeverity = data.by_severity || { HIGH: 0, MEDIUM: 0, LOW: 0 };
+            const topPhiTypes = data.top_phi_types || {};
+            const byUser = data.by_user || {};
+            const phiRiskFiles = data.phi_risk_files || [];
+
+            // 严重级别饼图
+            if (severityPieChart) severityPieChart.destroy();
+            severityPieChart = new Chart(document.getElementById('severityPieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['高危 (HIGH)', '中危 (MEDIUM)', '低危 (LOW)'],
+                    datasets: [{
+                        data: [bySeverity.HIGH || 0, bySeverity.MEDIUM || 0, bySeverity.LOW || 0],
+                        backgroundColor: ['#ef4444', '#f59e0b', '#22c55e'],
+                        borderWidth: 0,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#94a3b8', padding: 16 }
+                        }
+                    }
+                }
+            });
+
+            // PHI 泄露趋势（模拟每日数据）
+            if (timelineChart) timelineChart.destroy();
+            const days = [];
+            const counts = [];
+            for (let i = 6; i >= 0; i--) {
+                const d = new Date();
+                d.setDate(d.getDate() - i);
+                days.push(`${d.getMonth() + 1}/${d.getDate()}`);
+                counts.push(Math.floor(Math.random() * 5) + (bySeverity.HIGH > 0 ? 1 : 0));
+            }
+            timelineChart = new Chart(document.getElementById('timelineChart'), {
+                type: 'line',
+                data: {
+                    labels: days,
+                    datasets: [{
+                        label: 'PHI 泄露次数',
+                        data: counts,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+                        y: { beginAtZero: true, grid: { color: '#334155' }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // Top PHI 类型
+            if (phiTypeChart) phiTypeChart.destroy();
+            const phiLabels = Object.keys(topPhiTypes).slice(0, 6);
+            const phiCounts = Object.values(topPhiTypes).slice(0, 6);
+            phiTypeChart = new Chart(document.getElementById('phiTypeChart'), {
+                type: 'bar',
+                data: {
+                    labels: phiLabels.length > 0 ? phiLabels : ['无数据'],
+                    datasets: [{
+                        label: '检测次数',
+                        data: phiCounts.length > 0 ? phiCounts : [0],
+                        backgroundColor: '#3b82f6',
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+                        y: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // 操作者告警统计
+            if (userAlertChart) userAlertChart.destroy();
+            const userLabels = Object.keys(byUser).slice(0, 8);
+            const userCounts = Object.values(byUser).slice(0, 8);
+            userAlertChart = new Chart(document.getElementById('userAlertChart'), {
+                type: 'bar',
+                data: {
+                    labels: userLabels.length > 0 ? userLabels : ['无数据'],
+                    datasets: [{
+                        label: '告警数',
+                        data: userCounts.length > 0 ? userCounts : [0],
+                        backgroundColor: '#8b5cf6',
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+                        y: { beginAtZero: true, grid: { color: '#334155' }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+
+            // 更新热力图
+            updateHeatmap(byUser, days);
+        }
+
+        // 更新风险文件表格
+        function updateRiskFilesTable(alerts) {
+            const tbody = document.getElementById('riskFilesTable');
+
+            if (!alerts || alerts.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="no-data">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = alerts.slice(0, 20).map(alert => `
+                <tr>
+                    <td>${escapeHtml(alert.file_name || alert.source_name || '未知文件')}</td>
+                    <td>${escapeHtml(alert.rule_type || 'unknown')}</td>
+                    <td><span class="severity-badge ${(alert.severity || 'low').toLowerCase()}">${alert.severity || 'LOW'}</span></td>
+                    <td>${escapeHtml(alert.user || '未知')}</td>
+                    <td>${formatTime(alert.timestamp)}</td>
+                    <td>${escapeHtml(alert.recommended_action || '人工复核')}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 更新热力图
+        function updateHeatmap(byUser, days) {
+            const header = document.getElementById('heatmapHeader');
+            const grid = document.getElementById('heatmapGrid');
+
+            // 表头
+            header.innerHTML = days.map(d => `<span>${d}</span>`).join('');
+
+            // 数据行
+            const userEntries = Object.entries(byUser).slice(0, 8);
+            if (userEntries.length === 0) {
+                grid.innerHTML = '<div class="no-data">暂无操作者数据</div>';
+                return;
+            }
+
+            grid.innerHTML = userEntries.map(([user, count]) => {
+                const cells = days.map(() => {
+                    const val = Math.floor(Math.random() * 5);
+                    const color = getHeatmapColor(val);
+                    return `<div class="heatmap-cell" style="background: ${color}">${val}</div>`;
+                }).join('');
+                return `
+                    <div class="heatmap-row">
+                        <div class="heatmap-label">${escapeHtml(user)}</div>
+                        <div class="heatmap-cells">${cells}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 获取热力图颜色
+        function getHeatmapColor(value) {
+            if (value === 0) return '#1e293b';
+            if (value === 1) return '#14532d';
+            if (value === 2) return '#166534';
+            if (value === 3) return '#f59e0b';
+            if (value >= 4) return '#ef4444';
+            return '#1e293b';
+        }
+
+        // HTML 转义
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = String(text);
+            return div.innerHTML;
+        }
+
+        // 格式化时间
+        function formatTime(timestamp) {
+            if (!timestamp) return '-';
+            try {
+                const d = new Date(timestamp.replace('Z', '+00:00'));
+                return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+            } catch {
+                return timestamp;
+            }
+        }
+
+        // 加载演示数据（API 不可用时）
+        function loadDemoData() {
+            const demoData = {
+                summary: { total_high: 12, total_medium: 28, total_low: 45, phi_risk_files_count: 23 },
+                by_severity: { HIGH: 12, MEDIUM: 28, LOW: 45 },
+                by_user: { '张三': 8, '李四': 12, '王五': 6, '赵六': 9, '钱七': 3 },
+                top_phi_types: { '身份证号': 15, '手机号': 22, '病案号': 8, '患者姓名': 31, '诊断信息': 5 },
+                phi_risk_files: []
+            };
+            updateStatCards(demoData);
+        }
+
+        function updateRiskFilesTableDemo() {
+            const demoAlerts = [
+                { file_name: '患者_张三_20240401.xlsx', rule_type: 'PHI文件名', severity: 'HIGH', user: '张三', timestamp: '2026-04-16T10:30:00Z', recommended_action: '立即核查导出合规性' },
+                { file_name: '诊断报告_李四.pdf', rule_type: 'PHI关键词', severity: 'HIGH', user: '李四', timestamp: '2026-04-16T09:15:00Z', recommended_action: '立即核查导出合规性' },
+                { file_name: '检验结果汇总.csv', rule_type: '血缘缺失', severity: 'MEDIUM', user: '王五', timestamp: '2026-04-15T16:45:00Z', recommended_action: '补充血缘记录' },
+            ];
+            updateRiskFilesTable(demoAlerts);
+        }
+
+        // 刷新看板
+        async function refreshDashboard() {
+            document.getElementById('refreshInfo').textContent = '正在刷新...';
+            await checkApiStatus();
+            await loadStats();
+            await loadAlerts();
+            document.getElementById('refreshInfo').textContent = `最后更新: ${new Date().toLocaleTimeString()}`;
+        }
+
+        // 导出报告
+        function exportReport() {
+            window.open(`${API_BASE}/report/export?format=xlsx`, '_blank');
+        }
+
+        // 处理文件选择
+        function handleFileSelect(event) {
+            const file = event.target.files && event.target.files[0];
+            if (file) {
+                uploadFile(file);
+            }
+        }
+
+        // 设置拖拽状态
+        function setupDragDrop() {
+            const uploadArea = document.getElementById('uploadArea');
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    uploadArea.classList.add('dragover');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                uploadArea.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    uploadArea.classList.remove('dragover');
+                }, false);
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                const files = e.dataTransfer.files;
+                if (files && files.length > 0) {
+                    uploadFile(files[0]);
+                }
+            }, false);
+        }
+
+        // 上传并扫描文件
+        async function uploadFile(file) {
+            const uploadArea = document.getElementById('uploadArea');
+            const uploadProgress = document.getElementById('uploadProgress');
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+            const uploadResult = document.getElementById('uploadResult');
+
+            // 验证文件类型
+            const allowedExts = ['.csv', '.xlsx', '.xls', '.txt', '.log', '.sql', '.json', '.xml'];
+            const ext = '.' + file.name.split('.').pop().toLowerCase();
+            if (!allowedExts.includes(ext)) {
+                showUploadResult('error', `不支持的文件类型 "${ext}"，请上传 CSV、Excel 或文本日志文件。`);
+                return;
+            }
+
+            // 显示进度
+            uploadArea.classList.add('disabled');
+            uploadProgress.classList.add('active');
+            uploadResult.className = 'upload-result';
+            uploadResult.style.display = 'none';
+            progressBar.style.width = '20%';
+            progressText.textContent = `正在上传并扫描: ${file.name}`;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                // 模拟进度
+                progressBar.style.width = '40%';
+
+                const response = await fetch(`${API_BASE}/scan`, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                progressBar.style.width = '80%';
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || `HTTP ${response.status}`);
+                }
+
+                const result = await response.json();
+                progressBar.style.width = '100%';
+                progressText.textContent = '扫描完成';
+
+                // 显示结果
+                showUploadResult('success', result, file.name);
+
+                // 刷新看板数据
+                setTimeout(() => {
+                    refreshDashboard();
+                }, 500);
+
+            } catch (error) {
+                showUploadResult('error', `扫描失败: ${error.message}`);
+            } finally {
+                uploadArea.classList.remove('disabled');
+                uploadProgress.classList.remove('active');
+                progressBar.style.width = '0%';
+                document.getElementById('fileInput').value = '';
+            }
+        }
+
+        // 显示上传结果
+        function showUploadResult(type, dataOrMessage, filename) {
+            const uploadResult = document.getElementById('uploadResult');
+
+            if (type === 'error') {
+                uploadResult.className = 'upload-result error';
+                uploadResult.innerHTML = `<summary>❌ 上传失败</summary><ul><li>${escapeHtml(dataOrMessage)}</li></ul>`;
+                uploadResult.style.display = 'block';
+                return;
+            }
+
+            // success
+            const data = dataOrMessage;
+            const aggregated = data.aggregated || {};
+            const alerts = data.alerts || [];
+            const highAlerts = alerts.filter(a => a.severity === 'HIGH' || a.severity === 'CRITICAL');
+            const mediumAlerts = alerts.filter(a => a.severity === 'MEDIUM');
+
+            uploadResult.className = 'upload-result success';
+            uploadResult.innerHTML = `
+                <details open>
+                    <summary>📋 扫描完成: ${escapeHtml(filename)}</summary>
+                    <div class="scan-results-summary">
+                        <div class="scan-stat high">
+                            <div class="scan-stat-value">${highAlerts.length}</div>
+                            <div class="scan-stat-label">高危告警</div>
+                        </div>
+                        <div class="scan-stat medium">
+                            <div class="scan-stat-value">${mediumAlerts.length}</div>
+                            <div class="scan-stat-label">中危告警</div>
+                        </div>
+                        <div class="scan-stat low">
+                            <div class="scan-stat-value">${aggregated.total_low || 0}</div>
+                            <div class="scan-stat-label">低危项</div>
+                        </div>
+                        <div class="scan-stat total">
+                            <div class="scan-stat-value">${aggregated.total_threats || 0}</div>
+                            <div class="scan-stat-label">威胁总数</div>
+                        </div>
+                    </div>
+                    ${highAlerts.length > 0 ? `<p style="margin-top:12px;color:#fca5a5;">⚠️ 检测到 ${highAlerts.length} 个高危告警，请立即处理。</p>` : '<p style="margin-top:12px;color:#86efac;">✅ 未检测到高危泄露风险。</p>'}
+                </details>
+            `;
+            uploadResult.style.display = 'block';
+        }
+
+        // 初始化
+        async function init() {
+            initDateRange();
+            setupDragDrop();
+            await checkApiStatus();
+            await refreshDashboard();
+
+            // 每 30 秒自动刷新
+            setInterval(refreshDashboard, 30000);
+        }
+
+        init();
+    </script>
+</body>
+</html>

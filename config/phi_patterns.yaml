@@ -1,0 +1,177 @@
+# PHI 检测模式配置文件
+# 用于医院数据出口巡查系统的 PHI（受保护健康信息）检测
+
+# 身份证号检测（15位和18位）
+id_card:
+  pattern: '\b\d{15}|\b\d{18}\b'
+  label: "身份证号"
+  severity: HIGH
+  description: "15位或18位身份证号码"
+  examples:
+    - "110101199001011234"
+    - "11010119900101123X"
+
+# 手机号检测（中国大陆）
+mobile:
+  pattern: '\b1[3-9]\d{9}\b'
+  label: "手机号"
+  severity: HIGH
+  description: "中国大陆手机号码（11位）"
+  examples:
+    - "13812345678"
+    - "15912345678"
+
+# 病案号检测（多种医院格式）
+medical_record_no:
+  pattern: '\b(MR|BR|ZY|M|Z|Y)\d{6,12}\b'
+  label: "病案号"
+  severity: HIGH
+  description: "医院病案号，支持MR/B R/ZY/M/Z/Y前缀"
+  examples:
+    - "MR20240001"
+    - "BR12345678"
+    - "ZY2024123456"
+
+# 住院号检测
+hospitalization_no:
+  pattern: '\b(ZY|BN|IN)\d{8,12}\b'
+  label: "住院号"
+  severity: HIGH
+  description: "住院号，常见前缀 ZY/BN/IN"
+  examples:
+    - "ZY20240001"
+    - "BN12345678"
+
+# 门诊号检测
+outpatient_no:
+  pattern: '\b(MZ|OP|CL)\d{8,12}\b'
+  label: "门诊号"
+  severity: HIGH
+  description: "门诊号，常见前缀 MZ/OP/CL"
+  examples:
+    - "MZ20240001"
+    - "OP12345678"
+
+# 电子健康卡号
+health_card_no:
+  pattern: '\bEHC\d{12,16}\b'
+  label: "电子健康卡号"
+  severity: HIGH
+  description: "电子健康卡号码"
+  examples:
+    - "EHC12345678901234"
+
+# 中文人名检测（需上下文验证）
+chinese_name:
+  pattern: '[\u4e00-\u9fa5]{2,4}'
+  label: "中文姓名"
+  severity: MEDIUM
+  description: "2-4位中文姓名，需上下文验证"
+  requires_context: true
+  context_keywords:
+    - "患者"
+    - "病人"
+    - "姓名"
+    - "诊断"
+    - "主治"
+    - "操作者"
+
+# 日期+姓名组合（高风险）
+date_name_combination:
+  pattern: '\d{4}[-/年]\d{1,2}[-/月]\d{1,2}[\u4e00-\u9fa5]{2,4}'
+  label: "日期+姓名组合"
+  severity: HIGH
+  description: "日期与姓名的组合出现，如 2024-01-15张三"
+  examples:
+    - "2024-01-15张三"
+    - "2024年01月15日李四"
+
+# 文件路径中的 PHI 指示词
+path_keywords:
+  label: "路径PHI指示词"
+  severity: MEDIUM
+  keywords:
+    - "患者"
+    - "病人"
+    - "病案号"
+    - "诊断"
+    - "检验报告"
+    - "影像报告"
+    - "出院小结"
+    - "病历"
+    - "处方"
+    - "化验单"
+    - "检查单"
+    - "手术记录"
+    - "麻醉记录"
+    - "体温单"
+    - "护理记录"
+    - "会诊记录"
+    - "知情同意书"
+    - "入院记录"
+    - "出院记录"
+    - "死亡记录"
+    - "抢救记录"
+    - "输血记录"
+    - "过敏史"
+    - "既往史"
+    - "家族史"
+    - "个人史"
+
+# 文件名 PHI 格式模板
+filename_phi_patterns:
+  label: "文件名PHI格式"
+  severity: HIGH
+  patterns:
+    - "{姓名}_{日期}.xlsx"
+    - "{姓名}_{日期}.pdf"
+    - "{病案号}_报告.pdf"
+    - "{病案号}_检验结果.xlsx"
+    - "{姓名}_病历.docx"
+    - "{住院号}_出院小结.pdf"
+    - "患者{姓名}_{日期}.xlsx"
+    - "{科室}_{姓名}_{日期}.xlsx"
+    - "检验报告_{患者姓名}_{日期}.pdf"
+    - "影像报告_{患者姓名}_{日期}.dcm"
+
+# SQL 关键词检测
+sql_phi_keywords:
+  label: "SQL中的PHI指示"
+  severity: MEDIUM
+  columns:
+    - "patient_name"
+    - "patient_id"
+    - "id_card"
+    - "phone"
+    - "mobile"
+    - "address"
+    - "birth_date"
+    - "diagnosis"
+    - "medical_record_no"
+    - "hospitalization_no"
+  where_values:
+    - "患者"
+    - "姓名"
+    - "电话"
+    - "身份证"
+
+# 邮箱地址（可能含姓名线索）
+email:
+  pattern: '\b[\w.-]+@[\w.-]+\.\w+\b'
+  label: "邮箱地址"
+  severity: LOW
+  description: "邮箱地址，可能含患者或员工姓名线索"
+
+# 详细地址（含省市区的中文地址）
+address:
+  pattern: '[\u4e00-\u9fa5]{2,6}(省|市|县|区)[\u4e00-\u9fa5]{1,10}(区|县|路|街|道|号)'
+  label: "详细地址"
+  severity: MEDIUM
+  description: "包含省市区的中文地址"
+
+# 出生日期
+birth_date:
+  pattern: '\b(19|20)\d{2}[-/年](0[1-9]|1[0-2])[-/月](0[1-9]|[12]\d|3[01])[日]?\b'
+  label: "出生日期"
+  severity: MEDIUM
+  description: "出生日期格式"

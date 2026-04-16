@@ -1,0 +1,53 @@
+# 告警规则配置文件
+# 用于医院数据出口巡查系统的告警规则配置
+
+# Severity 规则：单条威胁超过阈值即触发
+severity_rule:
+  enabled: true
+  name: "severity_threshold"
+  severity_threshold: "HIGH"  # HIGH / MEDIUM / LOW
+  description: "当检测到 HIGH 或以上级别的 PHI 泄露时触发告警"
+
+# Frequency 规则：时间窗口内同类操作超过次数触发
+frequency_rule:
+  enabled: true
+  name: "frequency_anomaly"
+  time_window_minutes: 30  # 时间窗口（分钟）
+  threshold: 3  # 触发阈值（次数）
+  severity_threshold: "MEDIUM"
+  description: "同一操作者在指定时间窗口内产生超过阈值的 PHI 相关导出操作时触发"
+
+# Lineage Missing 规则：导出的 PHI 文件不在安全路径且无血缘记录时触发
+lineage_missing_rule:
+  enabled: true
+  name: "lineage_missing"
+  safe_paths:  # 安全路径列表，空列表表示所有路径都需要血缘追踪
+    - "/data/backup/*"
+    - "/reports/archive/*"
+    - "/exports/approved/*"
+  severity_threshold: "HIGH"
+  description: "当导出的 PHI 文件不在安全路径且缺少血缘追踪记录时触发"
+
+# 告警级别定义
+severity_levels:
+  CRITICAL:
+    priority: 4
+    color: "red"
+    action_required: "立即处理"
+  HIGH:
+    priority: 3
+    color: "orange"
+    action_required: "1小时内处理"
+  MEDIUM:
+    priority: 2
+    color: "yellow"
+    action_required: "24小时内处理"
+  LOW:
+    priority: 1
+    color: "blue"
+    action_required: "日常关注"
+
+# 告警抑制配置（可选）
+suppression:
+  enabled: false
+  default_minutes: 60  # 默认抑制时长

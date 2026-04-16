@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  phi-export-sentry:
+    build:
+      context: .
+      dockerfile: Dockerfile.multiplatform
+    container_name: phi-export-sentry
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - API_PORT=8080
+      - LOG_LEVEL=info
+      - SAFE_PATHS_FILE=/app/config/safe_paths.yaml
+    volumes:
+      # Mount mock data for testing
+      - ./data/mock:/app/data/mock:ro
+      # Mount config for runtime adjustments
+      - ./config:/app/config:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - phi-network
+
+networks:
+  phi-network:
+    driver: bridge

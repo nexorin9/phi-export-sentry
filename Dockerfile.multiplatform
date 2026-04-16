@@ -1,0 +1,88 @@
+# =============================================================================
+# PHI Export Sentry - Multi-stage Dockerfile
+# Python 3.11 + Node.js 18
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Stage 1: Python Builder
+# -----------------------------------------------------------------------------
+FROM python:3.11-slim as python-builder
+
+WORKDIR /app/python
+
+# Install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# -----------------------------------------------------------------------------
+# Stage 2: Node.js Builder
+# -----------------------------------------------------------------------------
+FROM node:18-slim as node-builder
+
+WORKDIR /app/node
+
+# Copy package files
+COPY package*.json ./
+COPY tsconfig.json ./
+
+# Install Node.js dependencies and build TypeScript
+RUN npm ci && npm run build
+
+# Copy CLI source for hot reload mode
+COPY cli/ ./cli/
+
+# -----------------------------------------------------------------------------
+# Stage 3: Production Stage
+# -----------------------------------------------------------------------------
+FROM python:3.11-slim as production
+
+# Install Node.js runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    && curl -fsSL https://deb.nodesource.com/setup_18.x | bash - \
+    && apt-get install -y nodejs \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
+
+WORKDIR /app
+
+# Copy Python dependencies from builder
+COPY --from=python-builder /install /usr/local
+
+# Copy Node.js build artifacts from builder
+COPY --from=node-builder /app/node/dist /app/dist
+COPY --from=node-builder /app/node/node_modules /app/node_modules
+COPY --from=node-builder /app/node/package*.json /app/
+
+# Copy Python source code
+COPY src/ /app/src/
+COPY web/api.py /app/web/
+COPY config/ /app/config/
+COPY data/mock/ /app/data/mock/
+
+# Copy web static files
+COPY web/public/ /app/web/public/
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/data && chown -R appuser:appgroup /app
+
+# Switch to non-root user
+USER appuser
+
+# Environment variables
+ENV PYTHONUNBUFFERED=1
+ENV PORT=8080
+ENV API_PORT=8080
+
+# Expose port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Default command: run API server
+CMD ["uvicorn", "web.api:app", "--host", "0.0.0.0", "--port", "8080"]

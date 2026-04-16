@@ -1,0 +1,103 @@
+# 告警级别定义
+# 用于 PHI 泄露风险评估的严重程度分级
+
+# 严重级别阈值
+severity_levels:
+  HIGH:
+    numeric_value: 3
+    color: "red"
+    emoji: "🔴"
+    description: "高风险 - 明确的 PHI 泄露，需要立即处理"
+    default_action: "立即核查并阻断"
+    examples:
+      - "完整身份证号"
+      - "手机号码"
+      - "病案号+姓名组合"
+      - "大量患者数据导出"
+
+  MEDIUM:
+    numeric_value: 2
+    color: "yellow"
+    emoji: "🟡"
+    description: "中风险 - 疑似 PHI 泄露，需要人工复核"
+    default_action: "加入巡查清单，24小时内复核"
+    examples:
+      - "单独的中文姓名（需上下文验证）"
+      - "PHI 指示词在路径中"
+      - "出生日期"
+      - "详细地址"
+
+  LOW:
+    numeric_value: 1
+    color: "green"
+    emoji: "🟢"
+    description: "低风险 - 可能的 PHI 指示，需关注"
+    default_action: "记录日志，定期巡查"
+    examples:
+      - "邮箱地址"
+      - "泛化的科室名称"
+
+# 告警阈值配置
+alert_thresholds:
+  # 单条检测结果阈值
+  single_threat_threshold: "MEDIUM"
+
+  # 批量导出阈值（同一操作者 N 分钟内 M 次）
+  batch_export:
+    time_window_minutes: 30
+    warning_count: 3
+    critical_count: 5
+
+  # 文件数量阈值
+  file_count_threshold:
+    warning: 10
+    critical: 50
+
+  # PHI 项目数量阈值（单个文件中）
+  phi_item_threshold:
+    warning: 5
+    critical: 20
+
+# 颜色配置（CLI 输出）
+colors:
+  bright_red: "\033[91m"
+  bright_yellow: "\033[93m"
+  bright_green: "\033[92m"
+  bright_blue: "\033[94m"
+  bright_magenta: "\033[95m"
+  reset: "\033[0m"
+
+  # HTML 颜色
+  html_red: "#FF0000"
+  html_yellow: "#FFD700"
+  html_green: "#32CD32"
+  html_orange: "#FFA500"
+
+# 告警输出格式模板
+alert_templates:
+  header: "=== PHI 泄露告警报告 ==="
+  summary_format: "总计: {total} | 高危: {high} | 中危: {medium} | 低危: {low}"
+  item_format: "[{severity_emoji}] {timestamp} | {source} | {phi_type} | {detail}"
+  footer: "=== 报告生成时间: {timestamp} ==="
+
+# 处置建议模板
+disposition_templates:
+  HIGH: |
+    🔴 高危告警处置建议：
+    1. 立即核查该导出操作的合规性
+    2. 联系操作者确认数据用途
+    3. 如确认为违规操作，立即阻断并上报
+    4. 保留操作日志作为证据
+
+  MEDIUM: |
+    🟡 中危告警处置建议：
+    1. 将该操作加入巡查清单
+    2. 在24小时内完成人工复核
+    3. 确认数据流向安全
+    4. 记录复核结果
+
+  LOW: |
+    🟢 低危告警处置建议：
+    1. 记录本次检测结果
+    2. 纳入定期巡查统计
+    3. 如发现累积趋势，上报警告
